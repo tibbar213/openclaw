@@ -223,6 +223,7 @@ describe("CLI stream-json output limit", () => {
     expect(hasModelFallbackStop(failure)).toBe(false);
     expect(context.params.persistStoppedFirstCliSession).toHaveBeenCalledWith(
       expect.objectContaining({ sessionId: "native-first-turn" }),
+      undefined,
     );
     expect(yielded).toBe(Math.floor(maxTurnRawChars / recordChars) + 1);
     expect(aborted).toBe(true);

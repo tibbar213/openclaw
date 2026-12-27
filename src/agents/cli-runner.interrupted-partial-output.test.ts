@@ -97,6 +97,8 @@ describe("runPreparedCliAgent directly stopped first turn", () => {
 
   it.each([
     { name: "a flushed first turn", bind: true },
+    { name: "a prompt tool reset", bind: true, reset: "prompt-tools" as const },
+    { name: "a workspace reset", bind: true, reset: "cwd" as const },
     { name: "a refused binding write", bind: true, refused: true },
     { name: "a superseded run", abort: createAgentRunSupersededAbortError() },
     { name: "a resumed turn", reusableSessionId: "established-session" },
@@ -104,11 +106,11 @@ describe("runPreparedCliAgent directly stopped first turn", () => {
     { name: "a run without operator model authority", bind: true, noOperator: true },
   ])(
     "keeps the stop unsettled for $name",
-    async ({ bind, refused, abort, reusableSessionId, unflushed, noOperator }) => {
+    async ({ bind, reset, refused, abort, reusableSessionId, unflushed, noOperator }) => {
       transcriptProbe.mockResolvedValue(!unflushed);
       const reason = abort ?? createAgentRunDirectAbortError("rpc");
       const stop = new AbortController();
-      const persist = vi.fn(async (_binding: CliSessionBinding) => {
+      const persist = vi.fn(async (_binding: CliSessionBinding, _expectedCliSessionId?: string) => {
         if (refused) {
           throw new Error("settlement closed");
         }
@@ -121,6 +123,10 @@ describe("runPreparedCliAgent directly stopped first turn", () => {
         : () => {
             throw reason;
           };
+      if (reset) {
+        context.params.cliSessionBinding = { sessionId: "old" };
+        context.reusableCliSession = { mode: "invalidate", invalidatedReason: reset };
+      }
       if (reusableSessionId) {
         context.reusableCliSession = { mode: "reuse", sessionId: reusableSessionId };
       }
@@ -140,6 +146,7 @@ describe("runPreparedCliAgent directly stopped first turn", () => {
       if (bind) {
         expect(transcriptProbe).toHaveBeenCalledWith(expect.objectContaining({ sessionId }));
         expect(persist.mock.calls[0]?.[0]).toMatchObject({ sessionId });
+        expect(persist.mock.calls[0]?.[1]).toBe(reset === "prompt-tools" ? "old" : undefined);
       }
     },
   );

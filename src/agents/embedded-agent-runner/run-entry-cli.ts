@@ -49,6 +49,7 @@ export function withAdmittedCliCandidate(
     persistStoppedFirstSession: (
       settlement: Omit<CliCandidateSettlement, "result" | "preserveBinding"> & {
         binding: CliSessionBinding;
+        expectedCliSessionId?: string;
       },
     ) => Promise<void>;
   }) => Promise<EmbeddedAgentRunResult>,
@@ -110,15 +111,13 @@ export function withAdmittedCliCandidate(
             abortSignal: params.admission?.abortSignal,
           });
         },
-        persistStoppedFirstSession: ({ binding, expectedSession, sessionStore }) =>
+        persistStoppedFirstSession: (settlement) =>
           persistStoppedFirstCliSessionInStore({
             agentId: params.claim.agentId,
             provider: params.provider,
             sessionKey: target?.sessionKey,
             storePath: target?.storePath,
-            binding,
-            expectedSession,
-            sessionStore,
+            ...settlement,
             assertSettlementCurrent,
           }),
       });

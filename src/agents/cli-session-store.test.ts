@@ -473,8 +473,13 @@ it.for(["present", "missing-before-run", "missing-after-run", "missing-cache"] a
 );
 
 const unbound = makeSessionEntry();
+const stale = boundEntry("old");
 it.for([
   ["empty binding", unbound, unbound, "stopped-first-session", false],
+  ["changed prompt tools", stale, stale, "stopped-first-session", false, "old"],
+  ["replaced meanwhile", stale, boundEntry("newer"), "newer", false, "old"],
+  ["cleared meanwhile", stale, unbound, undefined, false, "old"],
+  ["valid binding", stale, stale, "old", false],
   ["bound meanwhile", unbound, boundEntry("bound-meanwhile"), "bound-meanwhile", false],
   ["reset session", unbound, makeSessionEntry({ sessionId: "reset" }), undefined, false],
   [
@@ -487,12 +492,17 @@ it.for([
   ["closed turn", unbound, unbound, undefined, true],
 ] as const)(
   "persists a stopped first CLI session: %s",
-  async ([_case, working, durable, expected, closed], { f }) => {
+  async ([_case, working, durable, expected, closed, expectedCliSessionId], { f }) => {
     await f.seed({ ...working }, { ...durable });
     const rejection = new Error("settlement closed");
     const persistence = persistStoppedFirstCliSessionInStore({
       ...f.target,
-      binding: { sessionId: "stopped-first-session", authEpochVersion: 7 },
+      binding: {
+        sessionId: "stopped-first-session",
+        authEpochVersion: 7,
+        promptToolNamesHash: "new-tools",
+      },
+      expectedCliSessionId,
       expectedSession: { ...working },
       assertSettlementCurrent: () => {
         if (closed) {
@@ -505,7 +515,17 @@ it.for([
       expect(getCliSessionBinding(f.read(), "claude-cli")).toBeUndefined();
     } else {
       await persistence;
-      expect(getCliSessionBinding(f.read(), "claude-cli")?.sessionId).toBe(expected);
+      const binding = getCliSessionBinding(f.read(), "claude-cli");
+      expect(binding?.sessionId).toBe(expected);
+      if (expected === "stopped-first-session") {
+        expect(
+          resolveCliSessionReuse({
+            binding,
+            authEpochVersion: 7,
+            promptToolNamesHash: "new-tools",
+          }),
+        ).toEqual({ mode: "reuse", sessionId: expected });
+      }
     }
   },
 );

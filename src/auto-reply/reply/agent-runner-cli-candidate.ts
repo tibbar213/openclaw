@@ -519,9 +519,10 @@ export async function runCliFallbackCandidate(
             )
               ? {}
               : {
-                  persistStoppedFirstCliSession: (binding) =>
+                  persistStoppedFirstCliSession: (binding, expectedCliSessionId) =>
                     persistStoppedFirstSession({
                       binding,
+                      expectedCliSessionId,
                       expectedSession: sessionEntry,
                       sessionStore: turn.activeSessionStore,
                     }),

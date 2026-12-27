@@ -343,11 +343,14 @@ export async function persistCliSessionBindingResult(
 export async function persistStoppedFirstCliSessionInStore(
   params: CliSessionStoreTarget & {
     binding: CliSessionBinding;
+    expectedCliSessionId?: string;
     expectedSession?: InternalSessionEntry;
     assertSettlementCurrent: SessionSourceAssertion;
   },
 ): Promise<void> {
-  if (!params.expectedSession || getCliSessionBinding(params.expectedSession, params.provider)) {
+  const matchesBinding = (entry: InternalSessionEntry) =>
+    getCliSessionBinding(entry, params.provider)?.sessionId === params.expectedCliSessionId;
+  if (!params.expectedSession || !matchesBinding(params.expectedSession)) {
     return;
   }
   await patchCliSessionBindingInStore({
@@ -357,7 +360,7 @@ export async function persistStoppedFirstCliSessionInStore(
     skipMaintenance: true,
     assertCommitAllowed: params.assertSettlementCurrent,
     update: (entry) => {
-      if (getCliSessionBinding(entry, params.provider)) {
+      if (!matchesBinding(entry)) {
         return false;
       }
       setCliSessionBinding(entry, params.provider, params.binding);

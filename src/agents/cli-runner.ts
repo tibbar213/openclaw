@@ -403,12 +403,10 @@ async function runPreparedCliAgentOwned(
     cliSessionIdToUse: string | undefined,
   ) => {
     const sessionId = output.sessionId;
+    const directStop = output.terminalInterruption && isAgentRunDirectAbortReason(error);
     if (
       !params.persistStoppedFirstCliSession ||
-      !(
-        (output.terminalInterruption && isAgentRunDirectAbortReason(error)) ||
-        readCliStreamRefusalOutput(error) === output
-      ) ||
+      (!directStop && readCliStreamRefusalOutput(error) !== output) ||
       !sessionId ||
       cliSessionIdToUse ||
       resolveCliSessionId(context.reusableCliSession) ||
@@ -429,6 +427,11 @@ async function runPreparedCliAgentOwned(
       });
       await params.persistStoppedFirstCliSession(
         buildCliSessionBinding(context, sessionId, output, reseedReceipt),
+        directStop &&
+          context.reusableCliSession.mode === "invalidate" &&
+          context.reusableCliSession.invalidatedReason === "prompt-tools"
+          ? params.cliSessionBinding?.sessionId
+          : undefined,
       );
     } catch (persistError) {
       log.warn(
